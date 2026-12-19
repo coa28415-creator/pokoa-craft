@@ -71,7 +71,7 @@ document.addEventListener('error', e => { const t = e.target; if (t.tagName === 
 
 /* ========== 保存 ========== */
 const KEY = 'pokoa-craft-v1';
-const blank = () => ({ v: 1, updatedAt: now(), plans: [], owned: {}, matOverride: {}, custom: [], img: {}, recent: [], target: null,
+const blank = () => ({ v: 1, updatedAt: now(), plans: [], owned: {}, matOverride: {}, copyCost: {}, custom: [], img: {}, recent: [], target: null,
   daily: { date: '', done: {}, items: [{ id: 'shop', label: '日替わりショップを見る' }, { id: 'yume', label: 'ゆめしまに行く' }, { id: 'kinomi', label: 'きのみを集める' }], hidden: {} },
   settings: { size: 'normal', paintPerPart: 1, lastBackup: 0, lastSent: 0, setupDone: false, backupNag: 0, seenTour: false } });
 let S;
@@ -105,13 +105,38 @@ function partCost(pt) { const pa = pt.pattern && PATTERN[pt.pattern]; if (pa && 
 const rowNeedsPaint = r => rowPaintParts(r).length > 0;
 const rowHasUndecided = r => (r.parts || []).some(p => !p.color || p.color === '未定');
 const rowDone = r => r.made >= r.qty && (!rowNeedsPaint(r) || r.painted >= r.qty);
+/* ===== 3Dプリンター ===== */
+const NOCOPY_CAT = new Set(['材料', '食べもの', 'キット', '大切なもの']);
+const NOCOPY_NAME = /せきばん|おそなえのだい|とうめいなスズ|うみなりのスズ|ヨロイのはへん|ヨロイのカケラ|ふしぎなげん|トロフィー/;
+function copyInfo(it) {
+  if (!it) return { ok: null };
+  if (it.custom) return { ok: true, cost: S.copyCost[it.name] || null, hint: '木はレアポケメタル、ふつうの家具はポケメタルを使うことが多い' };
+  if (it.kind === 'food') return { ok: false, why: '料理はコピーできません' };
+  if (NOCOPY_CAT.has(it.cat)) return { ok: false, why: it.cat === 'キット' ? '建築キットはコピーできません（建てたあとの家具やかべは撮れます）' : '素材・きのみ・食べものはコピーできません' };
+  if (NOCOPY_NAME.test(it.name)) return { ok: false, why: 'このアイテムはコピーできません' };
+  if (/タネ$/.test(it.name)) return { ok: false, why: 'タネはコピーできません（育った植物を撮ればコピーできます）' };
+  if (it.cat === 'ブロック' && !it.craft) return { ok: false, why: '地形のブロック（土・砂・岩など）はコピーできません' };
+  const tree = it.cat === '自然' && /木$/.test(it.name);
+  const rare = tree || /おとしもの|ふんすい|かせき|カセキ/.test(it.name);
+  return { ok: true, tree, cost: S.copyCost[it.name] || null,
+    hint: tree ? '実がなった木を撮ってコピー。レアポケメタルを使うことが多い' : rare ? 'レアポケメタルを使うことが多い' : 'ふつうはポケメタルを使う' };
+}
+const costText = c => (c || []).filter(([, n]) => n > 0).map(([m, n]) => m + '×' + n).join('・');
+function rowHow(r, it) {
+  if (r.how) return r.how;
+  if (!it || it.missing) return 'craft';
+  if (it.hasRecipe || it.kind === 'food') return 'craft';
+  return copyInfo(it).ok === false ? 'get' : 'copy';
+}
 function planTotals(plans) {
   const mats = {}, paints = {};
   plans.forEach(p => p.rows.forEach(r => {
     const it = ITEM[r.item]; if (!it) return;
     const remain = Math.max(0, r.qty - r.made);
-    const crafts = Math.ceil(remain / (it.yield || 1));
-    (it.mats || []).forEach(([m, n]) => {
+    const how = rowHow(r, it);
+    const crafts = how === 'copy' ? remain : Math.ceil(remain / (it.yield || 1));
+    const src = how === 'copy' ? (S.copyCost[it.name] || []) : how === 'get' ? [] : (it.mats || []);
+    (src).forEach(([m, n]) => {
       if (!mats[m]) mats[m] = { need: 0, users: {}, plans: {} };
       mats[m].need += n * crafts;
       if (n * crafts) { mats[m].users[r.item] = (mats[m].users[r.item] || 0) + n * crafts; mats[m].plans[p.name] = (mats[m].plans[p.name] || 0) + n * crafts; }
@@ -273,10 +298,11 @@ function searchAll(q, limit = 40) {
   return { exact: exact.slice(0, limit), part: part.slice(0, limit), usedIn: usedIn.slice(0, 20), matHits, habs, pokes, cols, maybe };
 }
 function resultRow(it, withAdd = true) {
-  return `<div class="item click" data-a="detail" data-n="${esc(it.name)}">${imgTag(it)}<div class="grow"><div class="row" style="gap:6px"><span class="nm">${esc(it.name)}</span>${dlcTag(it)}${it.status === '確認中' ? '<span class="tag warn">材料確認中</span>' : ''}${S.settings.setupDone && it.hasRecipe && !own('r:' + it.name) ? '<span class="tag">レシピまだ</span>' : ''}</div><div class="muted">${esc(it.cat)}｜${esc(matText(it))}</div></div>${withAdd && (it.craft || it.status === '確認中' || it.kind === 'food') ? `<button class="btn main sm addbtn" aria-label="${esc(it.name)}を計画に入れる" data-a="add" data-n="${esc(it.name)}">＋<span class="lbl"> 入れる</span></button>` : ''}</div>`;
+  return `<div class="item click" data-a="detail" data-n="${esc(it.name)}">${imgTag(it)}<div class="grow"><div class="row" style="gap:6px"><span class="nm">${esc(it.name)}</span>${dlcTag(it)}${it.status === '確認中' ? '<span class="tag warn">材料確認中</span>' : ''}${S.settings.setupDone && it.hasRecipe && !own('r:' + it.name) ? '<span class="tag">レシピまだ</span>' : ''}</div><div class="muted">${esc(it.cat)}｜${esc(matText(it))}</div></div>${withAdd && canPlan(it) ? `<button class="btn main sm addbtn" aria-label="${esc(it.name)}を計画に入れる" data-a="add" data-n="${esc(it.name)}">＋<span class="lbl"> 入れる</span></button>` : ''}</div>`;
 }
+const canPlan = it => it.craft || it.status === '確認中' || it.kind === 'food' || copyInfo(it).ok === true;
 const dlcTag = it => it.dlc && it.dlc !== '本編' ? `<span class="tag dlc">${esc(it.dlc)}</span>` : '';
-const matText = (it, mult = 1) => it.status === '確認中' && !(it.mats || []).length ? '材料は確認中' : ((it.mats || []).map(([m, n]) => `${m}×${n * mult}`).join('、') || 'クラフトなし') + (it.yield > 1 ? `（1回で${it.yield}こ）` : '');
+const matText = (it, mult = 1) => it.status === '確認中' && !(it.mats || []).length ? '材料は確認中' : ((it.mats || []).map(([m, n]) => `${m}×${n * mult}`).join('、') || (copyInfo(it).ok ? '3Dプリンターでコピー' + (S.copyCost[it.name] ? '：' + costText(S.copyCost[it.name]) : '') : 'クラフトなし')) + (it.yield > 1 ? `（1回で${it.yield}こ）` : '');
 function searchResultsHTML(r, withAdd) {
   if (!r) return '';
   let h = '';
@@ -337,6 +363,7 @@ function rowHTML(p, r, i, arr) {
       <button data-a="rowMemo" data-p="${p.id}" data-r="${r.id}">メモ・動画</button>
       <button class="danger" data-a="rowDel" data-p="${p.id}" data-r="${r.id}">この行を消す</button></div>` : ''}</div>
   </div>
+  ${howRow(p, r, it)}
   <div class="parts"><span class="muted" style="font-weight:700">色：</span>
     ${(r.parts || []).map((pt, k) => partBtn(p, r, pt, k)).join('') || '<span class="muted">塗らない（パーツなし）</span>'}
     <button class="part" style="border-style:dashed" data-a="partAdd" data-p="${p.id}" data-r="${r.id}">＋ パーツ</button>
@@ -347,8 +374,20 @@ function rowHTML(p, r, i, arr) {
   ${(r.memo || vid) ? `<div class="muted" style="margin-top:8px">${vid ? `<a href="${esc(videoLink(vid.url, r.t))}" target="_blank" rel="noopener">▶ ${esc(vid.label || '動画')}${r.t ? ' ' + esc(r.t) : ''}</a>　` : ''}${esc(r.memo)}</div>` : ''}
 </div>`;
 }
+function howRow(p, r, it) {
+  if (it.missing || it.kind === 'food') return '';
+  const ci = copyInfo(it), how = rowHow(r, it);
+  const canCraft = it.hasRecipe, canCopy = ci.ok !== false;
+  if (!canCopy && how !== 'copy') return '';
+  const chip = (h, l) => `<button class="chip ${how === h ? 'on' : ''}" data-a="setHow" data-p="${p.id}" data-r="${r.id}" data-h="${h}">${l}</button>`;
+  return `<div class="howrow"><span class="muted" style="font-weight:700">作り方：</span>${canCraft ? chip('craft', 'クラフト') : ''}${chip('copy', '3Dプリンター')}${!canCraft ? chip('get', '拾う・もらう') : ''}
+    ${how === 'copy' ? `<button class="btn sm" data-a="copyCost" data-n="${esc(it.name)}">${ci.cost ? '1こ：' + esc(costText(ci.cost)) + '（直す）' : 'コピー代を書く'}</button>` : ''}</div>`;
+}
 function matLine(it, r) {
   const remain = Math.max(0, r.qty - r.made); const crafts = Math.ceil(remain / (it.yield || 1));
+  const how = rowHow(r, it);
+  if (how === 'get') return remain ? 'クラフトもコピーもできないので、拾う・もらう' : '集め終わり';
+  if (how === 'copy') { const c = S.copyCost[it.name]; if (!remain) return '作り終わり'; return c ? `3Dプリンターで あと${remain}こ：` + c.filter(([, n]) => n > 0).map(([m, n]) => m + (n * remain)).join('・') : '3Dプリンターでコピー（コピー代はまだ）'; }
   if (!it.mats.length) return it.status === '確認中' ? '材料は確認中（…から書きこめます）' : '';
   if (!remain) return '作り終わり';
   return (it.yield > 1 ? `${crafts}回クラフトで ` : `あと${remain}こで `) + it.mats.map(([m, n]) => `${m}${n * crafts}`).join('・');
@@ -392,6 +431,8 @@ function viewMats() {
   else h += `<div class="card" style="margin:10px 0;padding:12px"><div class="muted" style="margin-bottom:6px">合計に入れる計画（全部の計画の画面は見るだけです）</div>${plans.map(x => `<label class="ck"><input type="checkbox" data-a="matSel" data-id="${x.id}" ${V.matSel[x.id] !== false ? 'checked' : ''}>${esc(x.name)}</label>`).join('')}</div>`;
   const keys = Object.keys(mats); const pkeys = Object.keys(paints);
   const unk = [...new Set(sel.flatMap(x => x.rows.filter(r => r.made < r.qty && ITEM[r.item] && ITEM[r.item].status === '確認中' && !(ITEM[r.item].mats || []).length).map(r => r.item)))];
+  const unc = [...new Set(sel.flatMap(x => x.rows.filter(r => r.made < r.qty && ITEM[r.item] && rowHow(r, ITEM[r.item]) === 'copy' && !S.copyCost[r.item]).map(r => r.item)))];
+  if (unc.length) h += `<div class="note sec"><b>コピー代がまだのもの：</b>${unc.map(n => `<button class="btn sm" data-a="copyCost" data-n="${esc(n)}">${esc(n)}</button>`).join(' ')}<div class="muted">押して、3Dプリンターで1こ作るのに使うポケメタルの数を書くと、下の表に入ります。</div></div>`;
   if (unk.length) h += `<div class="note sec"><b>材料がまだわからないもの：</b>${unk.map(esc).join('、')}　<button class="btn sm" data-go="tbd">確認中のものに書きこむ</button></div>`;
   if (!keys.length && !pkeys.length) return h + `<div class="empty">集める材料はありません。</div>`;
   const ro = scope === 'all';
@@ -542,7 +583,7 @@ function viewSumika() {
     if (V.sumikaPoke.length && hasLikes) {
       const sel = pokes.filter(p => V.sumikaPoke.includes(p.name));
       const scored = ITEMS.filter(i => i.likes && i.likes.length).map(it => { const who = sel.filter(p => (p.likes || []).some(l => it.likes.includes(l))); return { it, who, score: sel.reduce((a, p) => a + (p.likes || []).filter(l => it.likes.includes(l)).length, 0) }; }).filter(x => x.score > 0).sort((a, b) => b.who.length - a.who.length || b.score - a.score).slice(0, 40);
-      h += `<h2>おすすめの家具</h2><div class="list">${scored.map(x => `<div class="item">${imgTag(x.it)}<div class="grow"><b class="click" data-a="detail" data-n="${esc(x.it.name)}" style="cursor:pointer">${esc(x.it.name)}</b><div class="muted">${x.who.map(p => esc(p.name)).join('・')} が好き（${esc(x.it.likes.filter(l => sel.some(p => (p.likes || []).includes(l))).join('・'))}）</div></div>${x.it.craft ? `<button class="btn main sm" data-a="add" data-n="${esc(x.it.name)}">＋ 入れる</button>` : '<span class="tag">レシピなし</span>'}</div>`).join('')}</div>`;
+      h += `<h2>おすすめの家具</h2><div class="list">${scored.map(x => `<div class="item">${imgTag(x.it)}<div class="grow"><b class="click" data-a="detail" data-n="${esc(x.it.name)}" style="cursor:pointer">${esc(x.it.name)}</b><div class="muted">${x.who.map(p => esc(p.name)).join('・')} が好き（${esc(x.it.likes.filter(l => sel.some(p => (p.likes || []).includes(l))).join('・'))}）</div></div>${canPlan(x.it) ? `<button class="btn main sm" data-a="add" data-n="${esc(x.it.name)}">＋ 入れる</button>` : '<span class="tag">入れられない</span>'}</div>`).join('')}</div>`;
     }
   } else if (V.sumikaMode === 'item') {
     h += `<h2>家具を選ぶ（1〜12こ）</h2><div class="search" style="min-height:48px;margin-bottom:10px"><img src="${ICON('search')}" alt="" style="width:30px;height:30px"><input id="sq" type="text" placeholder="家具の名前" autocomplete="off"></div><div id="sres"></div><div class="chips sec">${V.sumikaItems.map(n => `<button class="chip on" data-a="sItem" data-n="${esc(n)}">${esc(n)} ×</button>`).join('')}</div>`;
@@ -630,6 +671,7 @@ function detailPanel(name) {
   ${(it.mats || []).length ? `<div style="line-height:1.9">${it.mats.map(([m, n]) => `${esc(m)} ×${n}${PROC[m] ? `<span class="muted">（${esc(PROC[m].how)}）</span>` : ''}`).join('<br>')}${it.yield > 1 ? `<div class="muted">1回のクラフトで${it.yield}こできます</div>` : ''}</div>` : `<p class="muted">${it.status === '確認中' ? 'まだ確かめられていません。ゲームのクラフト画面で見たら書きこんでください。' : 'クラフトでは作れません。'}</p>`}
   ${it.userMats ? '<p class="muted">※自分で書きこんだ材料です</p>' : ''}${it.dataStatus ? '<p class="muted">※攻略大百科で「確認中・推定」とされているデータです</p>' : ''}
   ${it.matConflict ? `<div class="note">正式データの材料と、前に書きこんだ材料がちがいます（書きこんだもの：${esc(it.matConflict.map(([m, n]) => m + '×' + n).join('、'))}）。いまは正式データを使っています。<button class="btn sm" data-a="dropOverride" data-n="${esc(name)}">書きこみを消す</button></div>` : ''}
+  ${(() => { const ci = copyInfo(it); if (ci.ok === null) return ''; return `<h3>3Dプリンターでコピー</h3>${ci.ok ? `<p style="margin:0">${ci.cost ? '1こあたり：<b>' + esc(costText(ci.cost)) + '</b>' : '<span class="muted">コピー代はまだ書かれていません。プリンターの画面で見たら書いておくと、計画の材料に入ります。</span>'}</p><p class="muted" style="margin:4px 0">${esc(ci.hint)}</p><button class="btn sm" data-a="copyCost" data-n="${esc(name)}">${ci.cost ? 'コピー代を直す' : 'コピー代を書く'}</button>` : `<p class="muted" style="margin:0">${esc(ci.why)}</p>`}`; })()}
   ${(it.status === '確認中' || it.custom || it.userMats) ? `<button class="btn sm" data-a="editMats" data-n="${esc(name)}" style="margin-top:6px">材料を書きこむ・直す</button>` : ''}
   ${it.effect ? `<h3>効果</h3><p style="margin:0">${esc(it.effect)}</p>` : ''}
   ${it.recipeGet ? `<h3>レシピの入手方法</h3><p style="margin:0">${esc(it.recipeGet)}</p>` : ''}
@@ -637,7 +679,7 @@ function detailPanel(name) {
   ${it.note ? `<p class="muted">${esc(it.note)}</p>` : ''}
   ${habs.length ? `<h3>この家具を使う生息地</h3><div class="chips">${habs.map(h => `<button class="chip" data-a="habitat" data-n="${esc(h.name)}">${esc(h.name)}</button>`).join('')}</div>` : ''}
   ${likers.length ? `<h3>このアイテムが好きなポケモン</h3><p style="margin:0">${likers.map(p => esc(p.name)).join('・')}</p>` : ''}
-  ${(it.craft || it.status === '確認中' || it.kind === 'food') ? `<div class="card" style="margin-top:16px;padding:14px"><div class="row"><button class="btn main" data-a="addFromPanel" data-n="${esc(name)}">＋ 計画に入れる</button><label class="row muted">個数<input type="number" id="addQty" min="1" value="1"></label></div>
+  ${canPlan(it) ? `<div class="card" style="margin-top:16px;padding:14px"><div class="row"><button class="btn main" data-a="addFromPanel" data-n="${esc(name)}">＋ 計画に入れる</button><label class="row muted">個数<input type="number" id="addQty" min="1" value="1"></label></div>
     <label class="row muted" style="margin-top:8px">入れる先 <select id="addTo">${plans.map(p => `<option value="${p.id}" ${p.id === t.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}<option value="__new">＋ 新しい計画</option></select></label></div>` : ''}
   <div class="row" style="margin-top:14px;border-top:1.5px solid var(--line);padding-top:12px">${it.official ? `<a href="${gp}" target="_blank" rel="noopener">攻略大百科で見る</a>` : ''}<a href="${gw}" target="_blank" rel="noopener">GameWithで探す</a></div>
   <div class="row" style="margin-top:10px"><label class="btn sm" style="cursor:pointer">自分の画像を使う<input type="file" accept="image/*" class="hide" data-a="imgFile" data-n="${esc(name)}"></label>${S.img[name] ? `<button class="btn sm" data-a="imgClear" data-n="${esc(name)}">画像を元に戻す</button>` : ''}${it.custom ? `<button class="btn sm warn" data-a="customDel" data-n="${esc(name)}">このアイテムを消す</button>` : ''}</div>`;
@@ -773,6 +815,7 @@ function merge(inc) {
   Object.entries(inc.owned || {}).forEach(([k, v]) => { const l = S.owned[k]; if (!l || (v.t || 0) > (l.t || 0)) { S.owned[k] = v; oc++; } });
   (inc.custom || []).forEach(c => { const i = S.custom.findIndex(x => x.name === c.name); if (i < 0) S.custom.push(c); else if ((c.t || 0) > (S.custom[i].t || 0)) S.custom[i] = c; });
   Object.assign(S.matOverride, Object.fromEntries(Object.entries(inc.matOverride || {}).filter(([k]) => !S.matOverride[k])));
+  Object.assign(S.copyCost, Object.fromEntries(Object.entries(inc.copyCost || {}).filter(([k]) => !S.copyCost[k])));
   Object.assign(S.img, Object.fromEntries(Object.entries(inc.img || {}).filter(([k]) => !S.img[k])));
   if (inc.daily && inc.daily.date === S.daily.date) Object.assign(S.daily.done, inc.daily.done);
   buildItems(); save(); render();
@@ -874,6 +917,16 @@ const A = {
   habAdd: d => { const h = (RAW.habitats || []).find(x => x.name === d.n); const p = targetPlan(); const miss = []; snap(); (h.needs || []).filter(x => !x[2]).forEach(([n, c]) => { if (ITEM[n] && (ITEM[n].craft || ITEM[n].status === '確認中')) { const same = p.rows.find(r => r.item === n && r.made < r.qty); if (same) same.qty += c; else p.rows.push({ id: uid(), item: n, qty: c, made: 0, painted: 0, parts: makeParts(ITEM[n]), memo: '', videoId: '', t: '' }); } else miss.push(n + '×' + c); }); touch(p); save(); V.panel = null; $('#panel').innerHTML = ''; render(); toast(`「${p.name}」に入れました${miss.length ? '（' + miss.join('・') + 'は自分で用意）' : ''}`, true); },
   habToPlan: () => modal(`<h2>生息地から入れる</h2><div class="list">${(RAW.habitats || []).map(h => `<button class="item click" style="text-align:left;width:100%" data-a="habitat" data-n="${esc(h.name)}"><img class="th sm" src="${ICON('cat_seisokuchi')}" alt=""><div class="grow"><b>${esc(h.name)}</b><div class="muted">${esc((h.pokemon || []).join('・'))}</div></div></button>`).join('')}</div><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" data-a="mClose">閉じる</button></div>`),
   editMats: d => { const it = ITEM[d.n]; matsEditor('材料を書きこむ', it.name, it.cat, it.mats || [], (nm, cat, m) => { if (it.custom) { const c = S.custom.find(x => x.name === nm); c.mats = m; c.t = now(); } else S.matOverride[nm] = m; buildItems(); save(); render(); renderPanel(); toast('材料を保存しました'); }); },
+  setHow: d => { const [p, r] = getRow(d); r.how = d.h; touch(p); save(); render(); },
+  copyCost: d => {
+    const c = Object.fromEntries(S.copyCost[d.n] || []);
+    modal(`<h2>コピー代</h2><p class="muted">${esc(d.n)} を3Dプリンターで<b>1こ</b>コピーするのに使う数を書いてください。</p>
+      <label class="row" style="margin-bottom:8px">ポケメタル <input id="cc1" type="number" min="0" value="${c['ポケメタル'] || 0}" style="width:90px"> こ</label>
+      <label class="row" style="margin-bottom:12px">レアポケメタル <input id="cc2" type="number" min="0" value="${c['レアポケメタル'] || 0}" style="width:90px"> こ</label>
+      <div class="row" style="justify-content:flex-end">${S.copyCost[d.n] ? '<button class="btn warn" id="ccDel">消す</button>' : ''}<button class="btn" data-a="mClose">やめる</button><button class="btn main" id="ccOk">保存</button></div>`);
+    $('#ccOk').onclick = () => { const v = [['ポケメタル', +$('#cc1').value || 0], ['レアポケメタル', +$('#cc2').value || 0]].filter(([, n]) => n > 0); if (v.length) S.copyCost[d.n] = v; else delete S.copyCost[d.n]; S.copyCostT = now(); closeModal(); save(); render(); renderPanel(); toast('コピー代を保存しました'); };
+    if ($('#ccDel')) $('#ccDel').onclick = () => { delete S.copyCost[d.n]; closeModal(); save(); render(); renderPanel(); };
+  },
   noRecipe: d => { S.matOverride[d.n] = 'none'; buildItems(); save(); render(); toast(`${d.n} を「レシピなし」にしました`); },
   dropOverride: d => { delete S.matOverride[d.n]; buildItems(); save(); renderPanel(); render(); },
   customNew: () => matsEditor('アイテムを手で追加', V.planQ || V.q || '', '家具', [], (nm, cat, m) => { if (ITEM[nm]) return toast('同じ名前のアイテムがもうあります'); S.custom.push({ name: nm, cat, mats: m, dlc: '自分で追加', t: now() }); buildItems(); save(); render(); toast(`${nm} を追加しました`); V.panel = { type: 'item', name: nm }; renderPanel(); }, true),
