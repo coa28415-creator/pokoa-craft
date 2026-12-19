@@ -71,7 +71,7 @@ document.addEventListener('error', e => { const t = e.target; if (t.tagName === 
 
 /* ========== 保存 ========== */
 const KEY = 'pokoa-craft-v1';
-const blank = () => ({ v: 1, updatedAt: now(), plans: [], owned: {}, matOverride: {}, copyCost: {}, custom: [], img: {}, recent: [], target: null,
+const blank = () => ({ v: 1, updatedAt: now(), plans: [], owned: {}, matOverride: {}, copyCost: {}, home: {}, custom: [], img: {}, recent: [], target: null,
   daily: { date: '', done: {}, items: [{ id: 'shop', label: '日替わりショップを見る' }, { id: 'yume', label: 'ゆめしまに行く' }, { id: 'kinomi', label: 'きのみを集める' }], hidden: {} },
   settings: { size: 'normal', paintPerPart: 1, lastBackup: 0, lastSent: 0, setupDone: false, backupNag: 0, seenTour: false } });
 let S;
@@ -188,12 +188,12 @@ function addItemToPlan(name, qty = 1, plan) {
 }
 
 /* ========== 画面の状態 ========== */
-const V = { route: 'home', planTab: 'list', zGroup: 'もの', zSub: 'アイテム', zFilter: 'all', zDlc: '', zCat: '', zQ: '', zView: 'grid', matScope: 'plan', matSort: 'name', matSel: {}, openPal: null, menu: null, panel: null, q: '', planQ: '', sumikaPoke: [], sumikaItems: [], sumikaMode: 'poke', expand: {} };
+const V = { route: 'home', planTab: 'list', zGroup: 'もの', zSub: 'アイテム', zFilter: 'all', zDlc: '', zCat: '', zQ: '', zView: 'grid', matScope: 'plan', matSort: 'name', matSel: {}, openPal: null, menu: null, panel: null, q: '', planQ: '', sumikaPoke: [], sumikaItems: [], sumikaMode: 'house', sFurn: [], sFurnQ: '', sTown: '', sOwnOnly: false, expand: {} };
 
 /* ========== 画面の土台 ========== */
 const NAV = [
   ['home', 'app', 'ホーム'], ['plan', 'plan', 'クラフト計画'], ['mats', 'materials', '集める材料'], ['doble', 'paint', 'ドーブルに頼む'],
-  ['zukan', 'zukan', 'ずかん・入手チェック'], ['sumika', 'sumika', 'すみか診断']
+  ['zukan', 'zukan', 'ずかん・入手チェック'], ['sumika', 'sumika', 'すみかシミュレータ']
 ];
 function shell(inner) {
   const dob = dobleList().ready.reduce((a, x) => a + x.n, 0);
@@ -205,7 +205,7 @@ function shell(inner) {
     <div class="navhead">つくる</div>
     ${nav('plan', 'plan', 'クラフト計画')}${nav('mats', 'materials', '集める材料')}${nav('doble', 'paint', 'ドーブルに頼む', dob ? `<span class="badge">${dob}</span>` : '')}
     <div class="navhead">しらべる</div>
-    ${nav('zukan', 'zukan', 'ずかん・入手チェック')}${nav('sumika', 'sumika', 'すみか診断')}
+    ${nav('zukan', 'zukan', 'ずかん・入手チェック')}${nav('sumika', 'sumika', 'すみかシミュレータ')}
     <div style="margin-top:auto;border-top:1.5px solid var(--line);padding-top:8px">
       <button class="nav small ${V.route === 'tbd' ? 'on' : ''}" data-go="tbd"><img src="${ICON('search')}" alt="">確認中のもの${tbdCount() ? `<span class="badge">${tbdCount()}</span>` : ''}</button>
       <button class="nav small ${V.route === 'done' ? 'on' : ''}" data-go="done"><img src="${ICON('done')}" alt="">完了した計画</button>
@@ -258,7 +258,7 @@ function viewHome() {
   const zc = zukanCount();
   html += `<h2>しらべる</h2><div class="grid g2 sec">
     <button class="tile" data-go="zukan"><img src="${ICON('zukan')}" alt=""><div class="grow"><b>ずかん・入手チェック</b><div class="muted">アイテム・レシピ・衣装・髪型・料理・ポケモン など</div><div style="margin-top:8px">${bar('持っている', zc.got, zc.total, 'var(--blue)')}</div></div></button>
-    <button class="tile" data-go="sumika"><img src="${ICON('sumika')}" alt=""><div><b>すみか診断</b><div class="muted">ポケモンを選ぶ → 合う家具 → そのまま計画へ</div></div></button></div>`;
+    <button class="tile" data-go="sumika"><img src="${ICON('sumika')}" alt=""><div><b>すみかシミュレータ</b><div class="muted">街ごとのおすすめの4匹・満点になる家具 → そのまま計画へ</div></div></button></div>`;
   if (plans.length) html += `<h2>クラフト計画 <span class="muted" style="font-weight:400">最近さわった順</span></h2><div class="grid g3 sec">${plans.map(p => { const s = planStats(p); return `<button class="card" style="text-align:left;cursor:pointer" data-a="openPlan" data-id="${p.id}"><div class="row" style="justify-content:space-between"><b>${esc(p.name)}</b><span class="muted">${s.kinds}種類・${s.qty}こ</span></div><div style="margin-top:10px">${bar('材料', s.matGot, s.matTotal, 'var(--orange)')}</div></button>`; }).join('')}</div>`;
   html += `<div class="row muted" style="border-top:1.5px solid var(--line);padding-top:12px;gap:18px"><span>データ：${esc(RAW.coverage || '')}（${esc(RAW.version || '')}）</span><span>最後のバックアップ：${fmtAgo(S.settings.lastBackup)}</span><a href="https://toolz.gamepedia.jp/pocoapokemon/tools/material-calc" target="_blank" rel="noopener">攻略大百科</a><a href="https://arahog-jp.github.io/" target="_blank" rel="noopener">ぽこあ施設診断</a>${tbdCount() ? `<a href="#tbd" data-go="tbd">確認中のもの ${tbdCount()}件</a>` : ''}</div>`;
   return html;
@@ -569,39 +569,216 @@ function viewZukan() {
 }
 
 /* ========== すみか診断 ========== */
-function viewSumika() {
-  const pokes = RAW.pokemon || [];
-  const hasLikes = pokes.some(p => p.likes && p.likes.length) && ITEMS.some(i => i.likes && i.likes.length);
-  let h = `<h1>すみか診断</h1><div class="chips sec"><button class="chip ${V.sumikaMode === 'poke' ? 'on' : ''}" data-a="sMode" data-m="poke">ポケモンから家具</button><button class="chip ${V.sumikaMode === 'item' ? 'on' : ''}" data-a="sMode" data-m="item">家具からポケモン</button><button class="chip ${V.sumikaMode === 'group' ? 'on' : ''}" data-a="sMode" data-m="group">4匹ずつの仮住まい</button></div>`;
-  if (!hasLikes) h += `<div class="note sec">ポケモンの「好きなもの」のデータがまだ入っていません。データ更新で使えるようになります。それまでは <a href="https://arahog-jp.github.io/" target="_blank" rel="noopener">ぽこあ施設診断</a> が便利です。</div>`;
-  const nq = norm(V.sumikaQ || '');
-  const pickList = (sel, max, act) => `<div class="search" style="min-height:48px;margin-bottom:10px"><img src="${ICON('search')}" alt="" style="width:30px;height:30px"><input id="spq" type="text" value="${esc(V.sumikaQ || '')}" placeholder="ポケモンの名前でさがす" autocomplete="off"></div>
-  ${sel.length ? `<div class="chips" style="margin-bottom:8px">${sel.map(n => `<button class="chip on" data-a="${act}" data-n="${esc(n)}">${esc(n)} ×</button>`).join('')}</div>` : ''}
-  <div class="chips sec">${pokes.filter(p => !sel.includes(p.name) && (!nq || norm(p.name).includes(nq))).slice(0, nq ? 60 : 24).map(p => `<button class="chip" data-a="${act}" data-n="${esc(p.name)}">${esc(p.name)}</button>`).join('')}${nq ? '' : '<span class="muted" style="align-self:center">…名前でさがすと全部のポケモンから選べます</span>'}</div><p class="muted">${sel.length}/${max}匹 選択中</p>`;
-  if (V.sumikaMode === 'poke') {
-    h += `<h2>ポケモンを選ぶ（1〜4匹）</h2>` + pickList(V.sumikaPoke, 4, 'sPoke');
-    if (V.sumikaPoke.length && hasLikes) {
-      const sel = pokes.filter(p => V.sumikaPoke.includes(p.name));
-      const scored = ITEMS.filter(i => i.likes && i.likes.length).map(it => { const who = sel.filter(p => (p.likes || []).some(l => it.likes.includes(l))); return { it, who, score: sel.reduce((a, p) => a + (p.likes || []).filter(l => it.likes.includes(l)).length, 0) }; }).filter(x => x.score > 0).sort((a, b) => b.who.length - a.who.length || b.score - a.score).slice(0, 40);
-      h += `<h2>おすすめの家具</h2><div class="list">${scored.map(x => `<div class="item">${imgTag(x.it)}<div class="grow"><b class="click" data-a="detail" data-n="${esc(x.it.name)}" style="cursor:pointer">${esc(x.it.name)}</b><div class="muted">${x.who.map(p => esc(p.name)).join('・')} が好き（${esc(x.it.likes.filter(l => sel.some(p => (p.likes || []).includes(l))).join('・'))}）</div></div>${canPlan(x.it) ? `<button class="btn main sm" data-a="add" data-n="${esc(x.it.name)}">＋ 入れる</button>` : '<span class="tag">入れられない</span>'}</div>`).join('')}</div>`;
+/* ========== すみかシミュレータ ========== */
+const SKR = RAW.sumika || { pk: {}, fu: [] };
+const SPK = name => { const r = SKR.pk[name]; return r ? { likes: r[0], dis: r[1], size: r[2], L: { t: r[3], d: r[4], r: r[5] }, perch: r[6], face: r[7] } : null; };
+const FU = SKR.fu.map(([name, c, attrs, size, note]) => ({ name, c, attrs, size, note }));
+const FUN = Object.fromEntries(FU.map(f => [f.name, f]));
+const CATN = { t: 'おもちゃ', d: 'かざりつけ', r: 'きゅうけい' };
+const TOWNS = ['パサパサこうやの街', 'ドンヨリうみべの街', 'ゴツゴツやまの街', 'キラキラうきしまの街', 'まっさらな街', 'ブクブクうみぞこの街', 'おかしなゆめしま', 'クラウド島'];
+const PK = Object.fromEntries((RAW.pokemon || []).map(p => [p.name, p]));
+const homeOf = p => (S.home && S.home[p.name] !== undefined) ? S.home[p.name] : (p.town || '');
+const patLabel = s => s ? `${s.L.t}${s.L.d}${s.L.r}型（おもちゃ${s.L.t}・かざり${s.L.d}・きゅうけい${s.L.r}）` : '';
+const sizeLabel = n => ({ 1: '小（1マス）', 2: '中（2マス）', 4: '大（4マス）' }[n] || '');
+function usable(s, f) {
+  if (f.name === 'とまり木') return s.perch;
+  if (f.name === 'かおだしパネル') return s.face;
+  if (f.c === 'r') return f.size >= s.size;
+  return true;
+}
+const fmatch = (s, f) => f.attrs.filter(a => s.likes.includes(a)).length;
+const disl = (s, f) => !!(s.dis && f.attrs.includes(s.dis));
+function comfort(s, placed) {
+  const out = { t: 0, d: 0, r: 0, bad: [] };
+  ['t', 'd'].forEach(c => {
+    const L = s.L[c]; if (!L) return;
+    const ms = placed.filter(f => f.c === c && usable(s, f)).map(f => disl(s, f) ? 0 : fmatch(s, f)).sort((a, b) => b - a).slice(0, L);
+    out[c] = Math.min(L, ms.reduce((a, b) => a + b, 0));
+  });
+  out.r = placed.some(f => f.c === 'r' && usable(s, f) && !disl(s, f) && fmatch(s, f) > 0) ? 1 : 0;
+  out.bad = placed.filter(f => disl(s, f)).map(f => f.name);
+  out.sum = out.t + out.d + out.r; out.max = s.L.t + s.L.d + s.L.r;
+  return out;
+}
+const furnOk = f => !/トロフィー|カセキ|うよく|ずがい|とうめいなスズ|うみなりのスズ|せきばん/.test(f.name);
+function furnPref(f) { const it = ITEM[f.name]; let v = 0; if (it && it.craft) v += 2; if (it && own('i:' + f.name)) v += 3; if (it && it.dlc === 'イベント') v -= 1; if (!it) v -= 2; return v; }
+function optimize(names, base = []) {
+  const mem = names.map(n => ({ n, s: SPK(n) })).filter(x => x.s);
+  const placed = base.map(n => FUN[n]).filter(Boolean);
+  const cand = FU.filter(f => f.c !== 'r' && furnOk(f) && !mem.some(m => disl(m.s, f)) && !placed.includes(f));
+  const total = () => mem.reduce((a, m) => a + comfort(m.s, placed).sum, 0);
+  let cur = total();
+  for (let k = 0; k < 12; k++) {
+    let best = null, bg = 0, bp = -99;
+    for (const f of cand) {
+      if (placed.includes(f)) continue;
+      placed.push(f); const g = total() - cur; placed.pop();
+      const pref = furnPref(f) + mem.filter(m => fmatch(m.s, f) > 0).length;
+      if (g > bg || (g === bg && g > 0 && pref > bp)) { best = f; bg = g; bp = pref; }
     }
-  } else if (V.sumikaMode === 'item') {
-    h += `<h2>家具を選ぶ（1〜12こ）</h2><div class="search" style="min-height:48px;margin-bottom:10px"><img src="${ICON('search')}" alt="" style="width:30px;height:30px"><input id="sq" type="text" placeholder="家具の名前" autocomplete="off"></div><div id="sres"></div><div class="chips sec">${V.sumikaItems.map(n => `<button class="chip on" data-a="sItem" data-n="${esc(n)}">${esc(n)} ×</button>`).join('')}</div>`;
-    if (V.sumikaItems.length && hasLikes) {
-      const tags = V.sumikaItems.flatMap(n => (ITEM[n] || {}).likes || []);
-      const res = pokes.map(p => ({ p, s: (p.likes || []).filter(l => tags.includes(l)).length })).filter(x => x.s).sort((a, b) => b.s - a.s);
-      h += `<h2>この家具が好きなポケモン</h2><div class="list">${res.map(x => `<div class="item"><img class="th" src="${ICON('cat_pokemon')}" alt=""><div class="grow"><b>${esc(x.p.name)}</b><div class="muted">${esc((x.p.habitats || []).join('・'))}</div></div><span class="tag ok">${x.s}つ一致</span></div>`).join('')}</div>`;
+    if (!best || bg <= 0) break;
+    placed.push(best); cur += bg;
+  }
+  const rest = {};
+  mem.forEach(m => {
+    if (placed.some(f => f.c === 'r' && usable(m.s, f) && !disl(m.s, f) && fmatch(m.s, f) > 0 && base.includes(f.name))) return;
+    const opts = FU.filter(f => f.c === 'r' && furnOk(f) && usable(m.s, f) && !disl(m.s, f) && fmatch(m.s, f) > 0)
+      .map(f => ({ f, v: furnPref(f) * 2 + mem.filter(o => usable(o.s, f) && fmatch(o.s, f) > 0).length * 3 + fmatch(m.s, f) + (rest[f.name] ? 4 : 0) }))
+      .sort((a, b) => b.v - a.v);
+    if (opts.length) (rest[opts[0].f.name] = rest[opts[0].f.name] || []).push(m.n);
+  });
+  const list = placed.filter(f => !base.includes(f.name)).map(f => ({ name: f.name, c: f.c, n: 1, for: mem.filter(m => fmatch(m.s, f) > 0 && usable(m.s, f)).map(m => m.n) }));
+  Object.entries(rest).forEach(([name, who]) => list.push({ name, c: 'r', n: who.length, for: who }));
+  const all = placed.concat(Object.keys(rest).map(n => FUN[n]));
+  const scores = mem.map(m => ({ n: m.n, ...comfort(m.s, all) }));
+  return { list, scores, full: scores.every(x => x.sum === x.max), pct: Math.round(100 * scores.reduce((a, x) => a + x.sum, 0) / Math.max(1, scores.reduce((a, x) => a + x.max, 0))) };
+}
+/* 組み合わせ */
+function pairScore(a, b) {
+  const sa = SPK(a.name), sb = SPK(b.name); if (!sa || !sb) return -9;
+  let v = 2 * sa.likes.filter(l => sb.likes.includes(l)).length;
+  if (a.fam && a.fam === b.fam) v += 6;
+  if ((a.habitats || []).some(h => (b.habitats || []).includes(h))) v += 3;
+  if ((a.types || [])[0] && (a.types || [])[0] === (b.types || [])[0]) v += 1;
+  if (`${sa.L.t}${sa.L.d}` === `${sb.L.t}${sb.L.d}`) v += 1;
+  if ((sa.dis && sb.likes.includes(sa.dis)) || (sb.dis && sa.likes.includes(sb.dis))) v -= 4;
+  return v;
+}
+function makeGroups(pool, size = 4, mixEnv = false) {
+  const byEnv = {};
+  pool.filter(p => SPK(p.name)).forEach(p => { const e = (p.env || [])[0] || 'わからない'; (byEnv[e] = byEnv[e] || []).push(p); });
+  const groups = [];
+  Object.entries(byEnv).forEach(([env, list]) => {
+    const left = [...list];
+    const famSize = p => p.fam ? left.filter(x => x.fam === p.fam).length : 0;
+    while (left.length) {
+      left.sort((a, b) => famSize(b) - famSize(a) || (a.nat || 999) - (b.nat || 999));
+      const g = [left.shift()];
+      while (g.length < size && left.length) {
+        let bi = 0, bv = -99;
+        left.forEach((x, i) => { const v = g.reduce((a, y) => a + pairScore(x, y), 0) / g.length; if (v > bv) { bv = v; bi = i; } });
+        if (bv < 2 && g.length >= 2) break;
+        g.push(left.splice(bi, 1)[0]);
+      }
+      groups.push({ env, mem: g });
     }
-  } else {
-    h += `<h2>ポケモンを選ぶ（〜20匹）</h2>` + pickList(V.sumikaPoke, 20, 'sPoke');
-    if (V.sumikaPoke.length && hasLikes) {
-      const sel = pokes.filter(p => V.sumikaPoke.includes(p.name)); const groups = [];
-      const left = [...sel];
-      while (left.length) { const a = left.shift(); const g = [a]; left.sort((x, y) => sim(a, y) - sim(a, x)); while (g.length < 4 && left.length) g.push(left.shift()); groups.push(g); }
-      h += groups.map((g, i) => { const tags = g.flatMap(p => p.likes || []); const top = ITEMS.filter(it => it.likes && it.likes.some(l => tags.includes(l))).map(it => ({ it, s: it.likes.filter(l => tags.includes(l)).length })).sort((a, b) => b.s - a.s).slice(0, 6); return `<div class="card sec"><b>仮住まい${i + 1}：${g.map(p => esc(p.name)).join('・')}</b><div class="list" style="margin-top:8px">${top.map(x => resultRow(x.it)).join('')}</div></div>`; }).join('');
+  });
+  if (mixEnv) {
+    for (;;) {
+      const small = groups.filter(g => g.mem.length < size).sort((a, b) => a.mem.length - b.mem.length);
+      let best = null, bv = -99;
+      small.forEach((g, i) => small.slice(i + 1).forEach(h => {
+        if (g.mem.length + h.mem.length > size) return;
+        const v = g.mem.reduce((a, p) => a + h.mem.reduce((b, q) => b + pairScore(p, q), 0), 0) / (g.mem.length * h.mem.length);
+        if (v > bv) { bv = v; best = [g, h]; }
+      }));
+      if (!best) break;
+      best[0].mem.push(...best[1].mem); best[0].env = 'まぜる'; groups.splice(groups.indexOf(best[1]), 1);
     }
   }
+  groups.forEach(G => {
+    const ns = G.mem.map(p => p.name);
+    G.opt = optimize(ns);
+    const tags = [];
+    if (G.mem.length > 1 && G.mem.every(p => p.fam && p.fam === G.mem[0].fam)) tags.push('同じ系統');
+    else if (G.mem.some((p, i) => G.mem.some((q, j) => i < j && p.fam && p.fam === q.fam))) tags.push('なかまがいる');
+    const hb = (G.mem[0].habitats || []).find(h => G.mem.every(p => (p.habitats || []).includes(h)));
+    if (hb && G.mem.length > 1) tags.push('同じ生息地：' + hb);
+    const t1 = (G.mem[0].types || [])[0];
+    if (t1 && G.mem.length > 1 && G.mem.every(p => (p.types || [])[0] === t1)) tags.push(t1 + 'タイプ');
+    const cnt = {}; G.mem.forEach(p => SPK(p.name).likes.forEach(l => cnt[l] = (cnt[l] || 0) + 1));
+    G.common = Object.entries(cnt).filter(([, c]) => c >= Math.max(2, G.mem.length - 1)).sort((a, b) => b[1] - a[1]).map(([l]) => l).slice(0, 4);
+    if (G.env === 'まぜる') { const es = [...new Set(G.mem.map(p => (p.env || [])[0] || '？'))]; G.env = es.length > 1 ? 'ばらばら（' + es.join('・') + '）' : es[0]; }
+    G.tags = tags;
+    G.score = G.mem.reduce((a, p, i) => a + G.mem.slice(i + 1).reduce((b, q) => b + pairScore(p, q), 0), 0) / Math.max(1, G.mem.length * (G.mem.length - 1) / 2);
+  });
+  return groups.sort((a, b) => b.mem.length - a.mem.length || b.score - a.score);
+}
+/* 画面 */
+function sPokeChip(n, act, on) { const p = PK[n] || {}; return `<button class="chip ${on ? 'on' : ''}" data-a="${act}" data-n="${esc(n)}">${esc(n)}${on ? ' ×' : ''}${!on && homeOf(p) ? `<span class="muted" style="font-weight:400;font-size:.8em;margin-left:4px">${esc(homeOf(p).replace('の街', ''))}</span>` : ''}</button>`; }
+function furnRow(x, names) {
+  const f = FUN[x.name], it = ITEM[x.name];
+  return `<div class="item">${it ? imgTag(it) : `<img class="th" src="${ICON('cat_kagu')}" alt="">`}<div class="grow"><b class="${it ? 'click' : ''}" ${it ? `data-a="detail" data-n="${esc(x.name)}"` : ''}>${esc(x.name)}</b>${x.n > 1 ? ` ×${x.n}` : ''} <span class="tag">${CATN[x.c]}${f.c === 'r' ? '・' + sizeLabel(f.size) : ''}</span>
+    <div class="muted">${esc(f.attrs.join('・'))}${x.for && x.for.length ? `／よろこぶ：${esc(x.for.join('・'))}` : ''}</div>${it ? '' : '<div class="muted">※アプリのアイテム一覧にない家具です</div>'}</div>
+    ${names ? `<button class="iconbtn" aria-label="${esc(x.name)}をはずす" data-a="sFurnDel" data-n="${esc(x.name)}">×</button>` : ''}</div>`;
+}
+function scoreBars(scores) {
+  return `<div class="list">${scores.map(x => { const s = SPK(x.n); return `<div class="item" style="display:block"><div class="row" style="justify-content:space-between"><b class="click" data-a="poke" data-n="${esc(x.n)}">${esc(x.n)}</b><span style="font-weight:700;color:${x.sum === x.max ? 'var(--green)' : 'var(--orange)'}">${x.sum === x.max ? '満点' : `${x.sum} / ${x.max}`}</span></div>
+    <div class="muted">${['t', 'd', 'r'].filter(c => s.L[c]).map(c => `${CATN[c]} ${x[c]}/${s.L[c]}`).join('　')}${x.bad.length ? `<br><span style="color:#B42318;font-weight:700">苦手：${esc(x.bad.join('・'))}</span>` : ''}</div></div>`; }).join('')}</div>`;
+}
+function pokeCards(names) {
+  const envs = new Set(names.map(n => ((PK[n] || {}).env || [])[0]).filter(Boolean));
+  let h = '';
+  if (envs.size > 1) h += `<div class="note sec"><b>好きな環境がちがいます：</b>${esc([...envs].join('・'))}。同じ家だと、だれかの住み心地が下がります。</div>`;
+  const clash = [];
+  names.forEach(a => names.forEach(b => { const sa = SPK(a), sb = SPK(b); if (a !== b && sa && sb && sa.dis && sb.likes.includes(sa.dis)) clash.push(`${a}は「${sa.dis}」が苦手、${b}は好き`); }));
+  if (clash.length) h += `<div class="note sec"><b>好みがぶつかります：</b>${esc(clash.join('／'))}</div>`;
+  h += `<div class="sgrid">${names.map(n => { const p = PK[n] || {}, s = SPK(n); return `<div class="card" style="padding:12px"><div class="row" style="justify-content:space-between"><b class="click" data-a="poke" data-n="${esc(n)}">${esc(n)}</b><button class="iconbtn" aria-label="${esc(n)}をはずす" data-a="sPoke" data-n="${esc(n)}">×</button></div>
+    ${s ? `<div class="muted">${esc(patLabel(s))}<br>きゅうけい：${esc(sizeLabel(s.size))}${s.perch ? '・とまり木OK' : ''}${s.face ? '・かおだしパネルOK' : ''}</div>
+    <div style="margin-top:6px">好き：${esc(s.likes.join('・'))}</div>${s.dis ? `<div style="color:#B42318;font-weight:700">苦手：${esc(s.dis)}</div>` : ''}` : '<div class="muted">すみかのデータがありません</div>'}
+    <div class="muted" style="margin-top:4px">${p.env && p.env.length ? '環境：' + esc(p.env.join('・')) : ''}${homeOf(p) ? '　街：' + esc(homeOf(p)) : ''}</div></div>`; }).join('')}</div>`;
   return h;
+}
+function viewSumika() {
+  const mode = V.sumikaMode === 'item' ? 'furn' : (V.sumikaMode === 'group' || V.sumikaMode === 'poke') ? (V.sumikaMode === 'group' ? 'town' : 'house') : (V.sumikaMode || 'house');
+  let h = `<h1>すみかシミュレータ</h1><div class="chips sec">${[['house', '家をつくる'], ['town', '街ごとのおすすめ'], ['furn', '家具から']].map(([m, l]) => `<button class="chip ${mode === m ? 'on' : ''}" data-a="sMode" data-m="${m}">${l}</button>`).join('')}</div>`;
+  if (mode === 'house') {
+    const sel = V.sumikaPoke.filter(n => SPK(n));
+    h += `<h2>住むポケモン（1〜4匹）</h2><div class="search" style="min-height:48px;margin-bottom:10px"><img src="${ICON('search')}" alt="" style="width:30px;height:30px"><input id="spq" type="text" value="${esc(V.sumikaQ || '')}" placeholder="ポケモンの名前でさがす" autocomplete="off"></div><div id="spres">${sPickRes()}</div>`;
+    if (!sel.length) return h + `<div class="empty">ポケモンを選ぶと、住み心地が満点になる家具の組み合わせを出します。「街ごとのおすすめ」から4匹まとめて選ぶこともできます。</div>`;
+    h += pokeCards(sel);
+    const placed = V.sFurn.map(n => FUN[n]).filter(Boolean);
+    const opt = optimize(sel, V.sFurn);
+    const cur = sel.map(n => ({ n, ...comfort(SPK(n), placed) }));
+    h += `<h2 style="margin-top:18px">おすすめの家具 <span class="muted" style="font-size:.7em;font-weight:400">${opt.list.reduce((a, x) => a + x.n, 0)}こで ${opt.full ? '全員満点' : `住み心地 ${opt.pct}%`}</span></h2>
+      <div class="muted" style="margin-bottom:8px">少ない数で全員が満点になるように選んでいます。きゅうけい家具は1匹に1つずつ出しています。</div>
+      ${opt.list.length ? `<div class="list">${opt.list.map(x => furnRow(x)).join('')}</div>
+      <div class="row" style="margin-top:10px"><button class="btn main" data-a="sPlan">このセットを計画に入れる</button><button class="btn" data-a="sPlace">置いたことにする</button></div>` : '<p class="muted">追加の家具はいりません。</p>'}
+      <h3>おすすめどおりに置いたときの住み心地</h3>${scoreBars(opt.scores)}
+      <h2 style="margin-top:18px">置いた家具 <span class="muted" style="font-size:.7em;font-weight:400">${placed.length}こ</span></h2>
+      <div class="search" style="min-height:44px;margin-bottom:8px"><img src="${ICON('search')}" alt="" style="width:28px;height:28px"><input id="sfq" type="text" value="${esc(V.sFurnQ || '')}" placeholder="家具を足す（名前でさがす）" autocomplete="off"></div><div id="sfres">${sFurnRes(sel)}</div>
+      ${placed.length ? `<div class="list">${placed.map(f => furnRow({ name: f.name, c: f.c, n: 1, for: sel.filter(n => fmatch(SPK(n), f) > 0 && usable(SPK(n), f)) }, true)).join('')}</div><button class="btn sm" data-a="sFurnClear" style="margin-top:8px">全部はずす</button>
+      <h3>いまの住み心地</h3>${scoreBars(cur)}` : '<p class="muted">すでに家にある家具を足すと、残りのおすすめだけが出ます。</p>'}`;
+    return h;
+  }
+  if (mode === 'town') {
+    const town = V.sTown || TOWNS[0];
+    const onlyOwn = V.sOwnOnly && Object.keys(S.owned).some(k => k.startsWith('p:'));
+    h += `<div class="chips" style="margin-bottom:8px">${TOWNS.concat(['どの街でも']).map(t => `<button class="chip ${town === t ? 'on' : ''}" data-a="sTown" data-t="${esc(t)}">${esc(t === 'どの街でも' ? t : t.replace('の街', ''))} ${(RAW.pokemon || []).filter(p => SPK(p.name) && (t === 'どの街でも' ? !homeOf(p) : homeOf(p) === t)).length}</button>`).join('')}</div>
+      <div style="margin-bottom:10px"><label class="chk"><input type="checkbox" data-a="sOwnOnly" ${V.sOwnOnly ? 'checked' : ''}><span>仲間になったポケモンだけ</span></label><label class="chk"><input type="checkbox" data-a="sMixEnv" ${V.sMixEnv ? 'checked' : ''}><span>好きな環境がちがってもまとめる（ひとり暮らしを減らす）</span></label></div>`;
+    let pool = (RAW.pokemon || []).filter(p => SPK(p.name) && (town === 'どの街でも' ? !homeOf(p) : homeOf(p) === town));
+    if (onlyOwn) pool = pool.filter(p => own('p:' + p.name));
+    h += `<p class="muted">${town === 'どの街でも' ? 'どの街の生息地にも出てくるポケモンです。' : `「${esc(town)}」で出てくるポケモンです（その街だけの生息地に出るポケモン。ポケモンのくわしい画面で住む街を変えられます）。`}好きな環境が同じポケモンだけで組み、同じ系統・同じ生息地・好きなものがそろう相手を優先しています。</p>`;
+    if (!pool.length) return h + '<div class="empty">この条件のポケモンはいません。</div>';
+    const key = town + '|' + onlyOwn + '|' + !!V.sMixEnv + '|' + pool.length + '|' + JSON.stringify(S.home || {}).length;
+    if (V.sGroupsKey !== key) { V.sGroups = makeGroups(pool, 4, !!V.sMixEnv); V.sGroupsKey = key; }
+    h += `<div class="sgrid">${V.sGroups.map((G, i) => `<div class="card" style="padding:14px"><div class="row" style="justify-content:space-between"><b>${G.mem.length}匹の家 ${i + 1}</b><span class="tag ${/ばらばら/.test(G.env) ? 'warn' : ''}">環境：${esc(G.env)}</span></div>
+      <div style="margin:6px 0;font-weight:700">${G.mem.map(p => `<span class="click" data-a="poke" data-n="${esc(p.name)}">${esc(p.name)}</span>`).join('・')}</div>
+      ${G.tags.length || G.common.length ? `<div class="chips" style="margin-bottom:6px">${G.tags.map(t => `<span class="tag dlc">${esc(t)}</span>`).join('')}${G.common.length ? `<span class="tag">好き：${esc(G.common.join('・'))}</span>` : ''}</div>` : ''}
+      <div class="muted">家具 ${G.opt.list.reduce((a, x) => a + x.n, 0)}こで${G.opt.full ? '全員満点' : `住み心地 ${G.opt.pct}%`}：${esc(G.opt.list.filter(x => x.c !== 'r').map(x => x.name).join('・'))}</div>
+      <button class="btn sm main" style="margin-top:8px" data-a="sOpen" data-i="${i}">この家をくわしく見る</button></div>`).join('')}</div>`;
+    return h;
+  }
+  /* 家具から */
+  const fs = V.sumikaItems.map(n => FUN[n]).filter(Boolean);
+  h += `<h2>家具を選ぶ</h2><div class="search" style="min-height:48px;margin-bottom:10px"><img src="${ICON('search')}" alt="" style="width:30px;height:30px"><input id="sfq" type="text" value="${esc(V.sFurnQ || '')}" placeholder="家具の名前" autocomplete="off"></div><div id="sfres">${sFurnRes(null)}</div>
+    ${fs.length ? `<div class="list">${fs.map(f => `<div class="item"><div class="grow"><b>${esc(f.name)}</b> <span class="tag">${CATN[f.c]}</span><div class="muted">${esc(f.attrs.join('・'))}</div></div><button class="iconbtn" aria-label="はずす" data-a="sItem" data-n="${esc(f.name)}">×</button></div>`).join('')}</div>` : ''}`;
+  if (fs.length) {
+    const res = (RAW.pokemon || []).map(p => { const s = SPK(p.name); if (!s) return null; const m = fs.reduce((a, f) => a + (usable(s, f) && !disl(s, f) ? fmatch(s, f) : 0), 0); const bad = fs.filter(f => disl(s, f)).length; return { p, m, bad }; }).filter(x => x && x.m > 0 && !x.bad).sort((a, b) => b.m - a.m).slice(0, 80);
+    h += `<h2>この家具をよろこぶポケモン</h2><div class="list">${res.map(x => `<div class="item"><div class="grow"><b class="click" data-a="poke" data-n="${esc(x.p.name)}">${esc(x.p.name)}</b> <span class="muted">一致 ${x.m}</span><div class="muted">${esc(homeOf(x.p) || 'どの街でも')}・${esc((x.p.env || []).join('・'))}</div></div><button class="btn sm" data-a="sPoke" data-n="${esc(x.p.name)}" data-go2="house">家に入れる</button></div>`).join('')}</div>`;
+  }
+  return h;
+}
+function sPickRes() {
+  const sel = V.sumikaPoke, nq = norm(V.sumikaQ || '');
+  const list = (RAW.pokemon || []).filter(p => SPK(p.name) && !sel.includes(p.name) && (!nq || norm(p.name).includes(nq))).slice(0, nq ? 40 : 0);
+  return `${sel.length ? `<div class="chips" style="margin-bottom:8px">${sel.map(n => sPokeChip(n, 'sPoke', true)).join('')}</div>` : ''}${list.length ? `<div class="chips sec">${list.map(p => sPokeChip(p.name, 'sPoke', false)).join('')}</div>` : nq ? '<p class="muted">見つかりません</p>' : ''}<p class="muted">${sel.length}/4匹</p>`;
+}
+function sFurnRes(sel) {
+  const nq = norm(V.sFurnQ || ''); if (!nq) return '';
+  const have = V.sumikaMode === 'item' || V.sumikaMode === 'furn' ? V.sumikaItems : V.sFurn;
+  const list = FU.filter(f => norm(f.name).includes(nq) && !have.includes(f.name)).slice(0, 12);
+  return list.length ? `<div class="list" style="margin-bottom:10px">${list.map(f => `<button class="item click" style="text-align:left;width:100%" data-a="${sel ? 'sFurnAdd' : 'sItem'}" data-n="${esc(f.name)}"><div class="grow"><b>${esc(f.name)}</b> <span class="tag">${CATN[f.c]}</span><div class="muted">${esc(f.attrs.join('・'))}${sel ? '／一致：' + esc(sel.map(n => n + fmatch(SPK(n), f)).join(' ')) : ''}</div></div></button>`).join('')}</div>` : '<p class="muted">見つかりません</p>';
 }
 const sim = (a, b) => (a.likes || []).filter(l => (b.likes || []).includes(l)).length;
 
@@ -708,8 +885,10 @@ function pokePanel(name) {
   <div class="row" style="margin:10px 0"><img class="th lg" src="${ICON('cat_pokemon')}" alt=""><h2 style="margin:0">${esc(p.name)}</h2></div>
   <button class="btn ${own('p:' + name) ? 'main' : ''}" data-a="togOwn" data-k="p:${esc(name)}">${own('p:' + name) ? '✓ 仲間になった' : 'まだ'}</button>
   ${p.types ? `<p class="muted">タイプ：${esc(p.types.join('・'))}</p>` : ''}${p.env && p.env.length ? `<h3>好きな環境</h3><p style="margin:0">${esc(p.env.join('・'))}</p>` : ''}
+  ${(() => { const s = SPK(name); if (!s) return ''; return `<h3>すみか</h3><p style="margin:0">${esc(patLabel(s))}<br>きゅうけい：${esc(sizeLabel(s.size))}${s.perch ? '・とまり木OK' : ''}${s.face ? '・かおだしパネルOK' : ''}</p>${s.dis ? `<p style="margin:4px 0 0;color:#B42318;font-weight:700">苦手：${esc(s.dis)}</p>` : ''}
+    <label class="row" style="margin-top:8px">住む街：<select data-a="sHome" data-n="${esc(name)}"><option value="__auto">${esc(p.town ? p.town + '（出てくる街）' : 'どの街でも')}</option>${TOWNS.map(t => `<option value="${esc(t)}" ${S.home && S.home[name] === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}<option value="" ${S.home && S.home[name] === '' ? 'selected' : ''}>どの街でも</option></select></label>`; })()}
   ${p.skills && p.skills.length ? `<h3>得意なこと</h3><p style="margin:0">${esc(p.skills.join('・'))}</p>` : ''}
-  ${p.likes && p.likes.length ? `<h3>好きなもの</h3><p style="margin:0">${esc(p.likes.join('・'))}</p>` : ''}<button class="btn sm" style="margin-top:10px" data-a="sumikaFrom" data-n="${esc(p.name)}">このポケモンですみか診断</button>
+  ${p.likes && p.likes.length ? `<h3>好きなもの</h3><p style="margin:0">${esc(p.likes.join('・'))}</p>` : ''}<button class="btn sm" style="margin-top:10px" data-a="sumikaFrom" data-n="${esc(p.name)}">このポケモンの家を考える</button>
   <h3>生息地</h3><div class="chips">${(p.habitats || []).map(h => `<button class="chip" data-a="habitat" data-n="${esc(h)}">${esc(h)}</button>`).join('')}</div>`;
 }
 function modal(html) { $('#modal').innerHTML = `<div class="overlay" style="justify-content:center" data-a="modalBg"><div class="modal" role="dialog" aria-modal="true">${html}</div></div>`; const f = $('#modal input,#modal select,#modal textarea'); if (f) f.focus(); }
@@ -815,6 +994,7 @@ function merge(inc) {
   Object.entries(inc.owned || {}).forEach(([k, v]) => { const l = S.owned[k]; if (!l || (v.t || 0) > (l.t || 0)) { S.owned[k] = v; oc++; } });
   (inc.custom || []).forEach(c => { const i = S.custom.findIndex(x => x.name === c.name); if (i < 0) S.custom.push(c); else if ((c.t || 0) > (S.custom[i].t || 0)) S.custom[i] = c; });
   Object.assign(S.matOverride, Object.fromEntries(Object.entries(inc.matOverride || {}).filter(([k]) => !S.matOverride[k])));
+  Object.assign(S.home, Object.fromEntries(Object.entries(inc.home || {}).filter(([k]) => S.home[k] === undefined)));
   Object.assign(S.copyCost, Object.fromEntries(Object.entries(inc.copyCost || {}).filter(([k]) => !S.copyCost[k])));
   Object.assign(S.img, Object.fromEntries(Object.entries(inc.img || {}).filter(([k]) => !S.img[k])));
   if (inc.daily && inc.daily.date === S.daily.date) Object.assign(S.daily.done, inc.daily.done);
@@ -947,10 +1127,20 @@ const A = {
   backupCopy: async () => { await copyText(await packText(S), 'バックアップの文字'); S.settings.lastBackup = now(); save(); },
   importPaste: () => { modal(`<h2>文字を貼って読みこむ</h2><textarea id="impT" style="width:100%;height:160px" placeholder="ここに貼りつけ"></textarea><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" data-a="mClose">やめる</button><button class="btn main" id="mOk">読みこむ</button></div>`); $('#mOk').onclick = async () => { try { const o = await unpackText($('#impT').value); closeModal(); merge(o); } catch (e) { toast('読みこめませんでした：' + e.message); } }; },
   sendPC: async () => { await copyText(await packText(S), 'パソコンに送る文字'); S.settings.lastSent = now(); save(); render(); },
-  sMode: d => { V.sumikaMode = d.m; render(); },
-  sumikaFrom: d => { V.sumikaMode = 'poke'; V.sumikaPoke = [d.n]; V.panel = null; $('#panel').innerHTML = ''; go('sumika'); },
+  sMode: d => { V.sumikaMode = d.m; V.sFurnQ = ''; render(); },
+  sTown: d => { V.sTown = d.t; render(); },
+  sOwnOnly: () => { V.sOwnOnly = !V.sOwnOnly; render(); },
+  sMixEnv: () => { V.sMixEnv = !V.sMixEnv; render(); },
+  sOpen: d => { const G = V.sGroups[+d.i]; V.sumikaPoke = G.mem.map(p => p.name); V.sFurn = []; V.sumikaMode = 'house'; render(); window.scrollTo(0, 0); },
+  sFurnAdd: d => { if (!V.sFurn.includes(d.n)) V.sFurn.push(d.n); V.sFurnQ = ''; render(); },
+  sFurnDel: d => { V.sFurn = V.sFurn.filter(n => n !== d.n); render(); },
+  sFurnClear: () => { V.sFurn = []; render(); },
+  sPlace: () => { const o = optimize(V.sumikaPoke, V.sFurn); o.list.forEach(x => { if (!V.sFurn.includes(x.name)) V.sFurn.push(x.name); }); render(); toast('おすすめの家具を置いたことにしました'); },
+  sPlan: () => { const o = optimize(V.sumikaPoke, V.sFurn); const t = targetPlan(); let ok = 0; const ng = []; o.list.forEach(x => { const it = ITEM[x.name]; if (it && canPlan(it)) { addItemToPlan(x.name, x.n, t); ok++; } else ng.push(x.name); }); save(); render(); toast(`「${t.name}」に${ok}種類入れました` + (ng.length ? `（入れられない：${ng.join('・')}）` : ''), true); },
+  sHome: () => {},
+  sumikaFrom: d => { V.sumikaMode = 'house'; V.sFurn = []; V.sumikaPoke = [d.n]; V.panel = null; $('#panel').innerHTML = ''; go('sumika'); },
   tbdList: () => go('tbd'),
-  sPoke: d => { const max = V.sumikaMode === 'group' ? 20 : 4; const i = V.sumikaPoke.indexOf(d.n); if (i >= 0) V.sumikaPoke.splice(i, 1); else if (V.sumikaPoke.length < max) V.sumikaPoke.push(d.n); else toast(`${max}匹までです`); render(); },
+  sPoke: d => { if (d.go2) { V.sumikaMode = d.go2; } const max = 4; const i = V.sumikaPoke.indexOf(d.n); if (i >= 0) V.sumikaPoke.splice(i, 1); else if (V.sumikaPoke.length < max) V.sumikaPoke.push(d.n); else toast(`${max}匹までです`); render(); },
   sItem: d => { const i = V.sumikaItems.indexOf(d.n); if (i >= 0) V.sumikaItems.splice(i, 1); else if (V.sumikaItems.length < 12) V.sumikaItems.push(d.n); render(); },
   undo: () => { $('#toast').innerHTML = ''; undo(); },
   mClose: () => closeModal(),
@@ -968,6 +1158,7 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => {
   const el = e.target; const a = el.dataset && el.dataset.a; if (!a) return;
   if (a === 'matCheck' || a === 'daily' || a === 'matSel') return A[a](el.dataset, el);
+  if (a === 'sHome') { S.home = S.home || {}; if (el.value === '__auto') delete S.home[el.dataset.n]; else S.home[el.dataset.n] = el.value; V.sGroupsKey = ''; save(); render(); renderPanel(); return; }
   if (a === 'ppp') { S.settings.paintPerPart = Math.max(1, parseInt(el.value) || 1); save(); return; }
   if (a === 'partName') { const [p, r] = getRow(el.dataset); r.parts[el.dataset.k].name = el.value.trim() || r.parts[el.dataset.k].name; touch(p); save(); render(); return; }
   if (a === 'setPattern') { const [p, r] = getRow(el.dataset); r.parts[el.dataset.k].pattern = el.value.trim(); touch(p); save(); render(); return; }
@@ -987,7 +1178,8 @@ document.addEventListener('input', e => {
   if (t.id === 'gq') { V.q = t.value; clearTimeout(inputTimer); inputTimer = setTimeout(() => { $('#gres').innerHTML = V.q ? `<div class="card" style="margin-top:10px">${searchResultsHTML(searchAll(V.q), true)}</div>` : ''; }, 120); }
   if (t.id === 'pq') { V.planQ = t.value; clearTimeout(inputTimer); inputTimer = setTimeout(() => { $('#pres').innerHTML = searchResultsHTML(V.planQ ? searchAll(V.planQ) : null, true); }, 120); }
   if (t.id === 'zq') { V.zQ = t.value; clearTimeout(inputTimer); inputTimer = setTimeout(render, 250); }
-  if (t.id === 'spq') { V.sumikaQ = t.value; clearTimeout(inputTimer); inputTimer = setTimeout(render, 200); }
+  if (t.id === 'spq') { V.sumikaQ = t.value; clearTimeout(inputTimer); inputTimer = setTimeout(() => { const el = $('#spres'); if (el) el.innerHTML = sPickRes(); }, 150); }
+  if (t.id === 'sfq') { V.sFurnQ = t.value; clearTimeout(inputTimer); inputTimer = setTimeout(() => { const el = $('#sfres'); if (el) el.innerHTML = sFurnRes(V.sumikaMode === 'furn' ? null : V.sumikaPoke); }, 150); }
   if (t.id === 'sq') { const r = searchAll(t.value, 10); $('#sres').innerHTML = r ? `<div class="list">${r.exact.concat(r.part).slice(0, 8).map(it => `<button class="item click" style="text-align:left;width:100%" data-a="sItem" data-n="${esc(it.name)}">${imgTag(it, 'th sm')}<b>${esc(it.name)}</b></button>`).join('')}</div>` : ''; }
 });
 document.addEventListener('paste', e => {

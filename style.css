@@ -166,3 +166,5 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:42px;cursor:pointer
 @media (max-width:700px){.tbdrow .grow{flex:1 1 calc(100% - 80px)}.tbdrow .acts{flex:1 1 100%;justify-content:flex-end}.toast{left:12px;right:12px;transform:none;width:auto;max-width:none;justify-content:space-between}}
 .howrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 0}
 .howrow .chip{min-height:36px;padding:0 12px}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.chk{display:flex;align-items:flex-start;gap:10px;margin:6px 0;cursor:pointer}.chk input{flex:none;width:24px;height:24px;margin:2px 0 0}
